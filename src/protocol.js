@@ -3,6 +3,7 @@ const MSG = {
   ADD_PIECE: 'addPiece',
   MOVE_PIECE: 'movePiece',
   REMOVE_PIECE: 'removePiece',
+  RENAME_PIECE: 'renamePiece',
   SET_GRID: 'setGrid',
   CHANGE_COLOR: 'changeColor',
   HEARTBEAT: 'heartbeat',
@@ -12,6 +13,7 @@ const MSG = {
   PIECE_ADDED: 'pieceAdded',
   PIECE_MOVED: 'pieceMoved',
   PIECE_REMOVED: 'pieceRemoved',
+  PIECE_RENAMED: 'pieceRenamed',
   GRID_CHANGED: 'gridChanged',
   COLOR_CHANGED: 'colorChanged',
   ERROR: 'error',
@@ -84,9 +86,17 @@ function validateRemovePiece(payload) {
   return ok({ pieceId })
 }
 
+function validateRenamePiece(payload) {
+  const pieceId = typeof (payload && payload.pieceId) === 'string' ? payload.pieceId : ''
+  if (!pieceId) return fail('棋子ID无效')
+  const name = typeof (payload && payload.name) === 'string' ? payload.name.trim() : ''
+  if (!name || name.length > 12) return fail('名称需为1-12字符')
+  return ok({ pieceId, name })
+}
+
 module.exports = {
   MSG,
   parseMessage,
   validateJoin, validateSetGrid, validateColor,
-  validateCoords, validateMovePiece, validateRemovePiece,
+  validateCoords, validateMovePiece, validateRemovePiece, validateRenamePiece,
 }

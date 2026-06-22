@@ -1,4 +1,4 @@
-const { MSG, validateCoords, validateMovePiece, validateRemovePiece, validateSetGrid, validateColor } = require('./protocol')
+const { MSG, validateCoords, validateMovePiece, validateRemovePiece, validateRenamePiece, validateSetGrid, validateColor } = require('./protocol')
 const { clamp, inBounds, clampToGrid } = require('./utils')
 
 class GameRoom {
@@ -79,6 +79,10 @@ class GameRoom {
         const v = validateRemovePiece(p); if (!v.ok) return this._err(playerId, v.error)
         return this._removePiece(playerId, v.value)
       }
+      case MSG.RENAME_PIECE: {
+        const v = validateRenamePiece(p); if (!v.ok) return this._err(playerId, v.error)
+        return this._renamePiece(playerId, v.value)
+      }
       case MSG.SET_GRID: {
         const v = validateSetGrid(p); if (!v.ok) return this._err(playerId, v.error)
         return this._setGrid(v.value)
@@ -99,9 +103,17 @@ class GameRoom {
     }
     const player = this.players.get(playerId)
     const id = `c${this._nextPieceId++}`
-    const piece = { id, ownerId: playerId, x, y, color: player.color }
+    const name = `P${id.slice(1)}`
+    const piece = { id, ownerId: playerId, x, y, color: player.color, name }
     this.pieces.set(id, piece)
     return this._broadcast(MSG.PIECE_ADDED, { piece })
+  }
+  _renamePiece(playerId, { pieceId, name }) {
+    const piece = this.pieces.get(pieceId)
+    if (!piece) return this._reply(playerId, MSG.ERROR, { code: 'NO_PIECE', message: '棋子不存在' })
+    if (piece.ownerId !== playerId) return this._reply(playerId, MSG.ERROR, { code: 'FORBIDDEN', message: '无权操作他人棋子' })
+    piece.name = name
+    return this._broadcast(MSG.PIECE_RENAMED, { pieceId, name })
   }
   _movePiece(playerId, { pieceId, x, y }) {
     const piece = this.pieces.get(pieceId)

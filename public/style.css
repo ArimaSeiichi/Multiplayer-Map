@@ -113,7 +113,7 @@ html, body {
   flex-shrink: 0; min-height: 48px; flex-wrap: wrap;
 }
 #player-list { display: flex; gap: 6px; flex: 1; overflow-x: auto; }
-.player-badge { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 0.8rem; }
+.player-badge { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 0.8rem; animation: badge-in 0.3s ease; }
 .player-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 
 /* 地图区域 */
@@ -141,20 +141,63 @@ html, body {
   height: calc(100% / var(--rows));
   left: calc((var(--x) + 0.5) * 100% / var(--cols));
   top: calc((var(--y) + 0.5) * 100% / var(--rows));
-  transform: translate(-50%, -50%);
+  transform: translate(calc(-50% + var(--ox, 0) * 1%), calc(-50% + var(--oy, 0) * 1%));
   transition: left 0.15s ease, top 0.15s ease;
   pointer-events: auto; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   z-index: 1;
+  will-change: transform, left, top;
 }
 .piece-inner {
   width: 70%; height: 70%; border-radius: 50%;
   box-shadow: 0 2px 6px var(--piece-shadow);
+  transform: scale(var(--scale, 0.7));
+  transition: box-shadow 0.2s;
 }
 .piece.selected .piece-inner {
-  box-shadow: 0 0 0 3px var(--selected-ring);
+  box-shadow: 0 0 0 3px var(--selected-ring), 0 0 12px var(--selected-ring);
+  animation: pulse-glow 1.5s ease-in-out infinite;
 }
 .piece.placement-hint { opacity: 0.5; pointer-events: none; }
+
+/* 棋子名称标签 */
+.piece-label {
+  position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%);
+  font-size: min(calc(100% / var(--cols) * 0.25), 10px);
+  color: var(--text); background: var(--surface);
+  padding: 0 2px; border-radius: 2px;
+  white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity 0.15s;
+  line-height: 1.2; max-width: calc(100% / var(--cols) * 1.2);
+  overflow: hidden; text-overflow: ellipsis;
+}
+.piece:hover .piece-label,
+.piece.selected .piece-label { opacity: 1; }
+
+/* 单元格弹窗（堆叠棋子选择器） */
+.cell-popover {
+  position: fixed; z-index: 150;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  padding: 8px; min-width: 140px; max-width: 200px;
+  transform: translate(-50%, -50%);
+  animation: popover-in 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes popover-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+.popover-title {
+  font-size: 0.75rem; color: var(--text-secondary);
+  padding: 4px 6px 6px; border-bottom: 1px solid var(--border);
+  margin-bottom: 4px; text-align: center;
+}
+.popover-row {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+  border-radius: 6px; cursor: pointer; transition: background 0.12s;
+}
+.popover-row:hover { background: var(--cell-hover); }
+.popover-name { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 底部工具条 */
 #toolbar {
@@ -173,26 +216,110 @@ html, body {
 #toolbar button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
 #toolbar button.danger { color: var(--danger); }
 
+/* ====== 动画关键帧 ====== */
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 3px var(--selected-ring), 0 0 12px var(--selected-ring); }
+  50% { box-shadow: 0 0 0 5px var(--selected-ring), 0 0 20px var(--selected-ring); }
+}
+@keyframes badge-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(-50%) translateY(0); }
+  to { opacity: 0; transform: translateX(-50%) translateY(12px); }
+}
+@keyframes float-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes ripple {
+  to { transform: translate(-50%, -50%) scale(4); opacity: 0; }
+}
+
 /* ====== Toast ====== */
 #toast {
   position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
-  padding: 8px 16px; border-radius: 8px; background: var(--text);
+  padding: 10px 18px; border-radius: 10px; background: var(--text);
   color: var(--bg); font-size: 0.85rem; z-index: 200;
-  opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  pointer-events: none;
+  animation: toast-out 0.25s ease forwards;
 }
-#toast.show { opacity: 1; }
+#toast.show {
+  animation: toast-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* ====== 玩家徽章入场 ====== */
+/* 动画定义见上方 .player-badge */
+
+/* ====== 悬浮球空闲动画 ====== */
+.theme-toggle {
+  animation: float-idle 3s ease-in-out infinite;
+}
+.theme-toggle:active { animation: none; }
+
+/* ====== 按钮涟漪 ====== */
+#toolbar button {
+  position: relative; overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+#toolbar button:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+#toolbar button:active { transform: translateY(0); }
+#toolbar button .ripple {
+  position: absolute; border-radius: 50%;
+  background: rgba(255,255,255,0.3); width: 20px; height: 20px;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  animation: ripple 0.5s ease forwards;
+  pointer-events: none;
+}
+
+/* ====== 地图网格缩放过渡 ====== */
+#map {
+  transition: width 0.25s ease, height 0.25s ease;
+}
+
+/* ====== Setup 按钮动效 ====== */
+#join-btn, #random-color-btn, .num-input button {
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s;
+}
+#join-btn:hover, #random-color-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+#join-btn:active, #random-color-btn:active { transform: translateY(0); }
+.num-input button:hover { background: var(--cell-hover); }
+.num-input button:active { transform: scale(0.95); }
+
+/* ====== 颜色预设点动效 ====== */
+#color-presets button {
+  transition: transform 0.15s ease, border-color 0.2s;
+}
+#color-presets button:hover { transform: scale(1.15); }
+#color-presets button:active { transform: scale(0.9); }
+
+/* ====== 全局主题切换过渡 ====== */
+html {
+  transition: background 0.4s ease;
+}
+body {
+  transition: background 0.4s ease, color 0.4s ease;
+}
+#top-bar, #toolbar, #setup-screen, #map, .theme-toggle, #toast {
+  transition: background 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+}
 
 /* ====== 响应式（手机） ====== */
 @media (max-width: 600px) {
   #setup-screen h1 { font-size: 1.2rem; }
   #toolbar button { font-size: 0.75rem; padding: 4px 8px; }
-  #toolbar button .btn-label { display: none; }  /* 只显示图标 */
+  #toolbar button .btn-label { display: none; }
 }
 @media (min-width: 601px) {
   #toolbar button .btn-label { display: inline; }
 }
 
-/* 横屏手机：地图用横向空间 */
+/* 横屏手机 */
 @media (max-height: 500px) and (orientation: landscape) {
   #top-bar { padding: 4px 8px; min-height: 36px; font-size: 0.75rem; }
   #toolbar { padding: 4px 8px; }

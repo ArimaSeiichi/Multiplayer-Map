@@ -8,10 +8,12 @@ const PRESET_COLORS = [
 ]
 const MSG = {
   JOIN: 'join', ADD_PIECE: 'addPiece', MOVE_PIECE: 'movePiece',
-  REMOVE_PIECE: 'removePiece', SET_GRID: 'setGrid', CHANGE_COLOR: 'changeColor',
+  REMOVE_PIECE: 'removePiece', RENAME_PIECE: 'renamePiece',
+  SET_GRID: 'setGrid', CHANGE_COLOR: 'changeColor',
   HEARTBEAT: 'heartbeat', JOINED: 'joined', PLAYER_JOINED: 'playerJoined',
   PLAYER_LEFT: 'playerLeft', PIECE_ADDED: 'pieceAdded', PIECE_MOVED: 'pieceMoved',
-  PIECE_REMOVED: 'pieceRemoved', GRID_CHANGED: 'gridChanged', COLOR_CHANGED: 'colorChanged',
+  PIECE_REMOVED: 'pieceRemoved', PIECE_RENAMED: 'pieceRenamed',
+  GRID_CHANGED: 'gridChanged', COLOR_CHANGED: 'colorChanged',
   ERROR: 'error',
 }
 
@@ -95,6 +97,8 @@ $themeBtn.addEventListener('pointerup', (e) => {
 // 工具栏图标
 document.getElementById('btn-add').innerHTML = ICONS.plus + '<span class="btn-label">生成棋子</span>'
 document.getElementById('btn-delete').innerHTML = ICONS.trash + '<span class="btn-label">删除选中</span>'
+document.getElementById('btn-deselect').innerHTML = ICONS.x + '<span class="btn-label">取消选中</span>'
+document.getElementById('btn-rename').innerHTML = ICONS.edit + '<span class="btn-label">改名</span>'
 document.getElementById('btn-grid').innerHTML = ICONS.grid + '<span class="btn-label">修改地图</span>'
 document.getElementById('btn-color').innerHTML = ICONS.palette + '<span class="btn-label">修改颜色</span>'
 document.getElementById('random-color-icon').innerHTML = ICONS.dice
@@ -103,6 +107,16 @@ document.getElementById('rows-minus').innerHTML = ICONS.minus
 document.getElementById('rows-plus').innerHTML = ICONS.plus
 document.getElementById('cols-minus').innerHTML = ICONS.minus
 document.getElementById('cols-plus').innerHTML = ICONS.plus
+
+// 按钮涟漪效果（事件委托）
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button')
+  if (!btn) return
+  const ripple = document.createElement('span')
+  ripple.className = 'ripple'
+  btn.appendChild(ripple)
+  ripple.addEventListener('animationend', () => ripple.remove())
+})
 
 // 颜色预设（事件委托，不受子元素重建影响）
 $colorPresets.onclick = (e) => {
@@ -138,11 +152,15 @@ document.getElementById('rows-plus').onclick = () => { $rows.value = Math.min(10
 document.getElementById('cols-minus').onclick = () => { $cols.value = Math.max(3, +$cols.value - 1) }
 document.getElementById('cols-plus').onclick = () => { $cols.value = Math.min(1000, +$cols.value + 1) }
 
-// #map 单个 click 监听：反算格子坐标（不再为每格建 DOM，支持 1000×1000）
-// 点棋子时 onPieceClick 内 e.stopPropagation()，不会冒泡到此；点空白格才触发
+// #map 统一点击处理（无 stopPropagation，无每元素 onclick，杜绝间歇失效）
 $map.onclick = (e) => {
-  // 只处理点击 $map 空白处（点棋子时 onPieceClick 已 stopPropagation，不会到此）
-  if (e.target !== $map) return
+  // 点击棋子（识别 data-piece-id，避免依赖 stopPropagation）
+  const pieceEl = e.target.closest('.piece')
+  if (pieceEl && !pieceEl.classList.contains('placement-hint')) {
+    const pieceId = pieceEl.dataset.pieceId
+    if (pieceId) { onPieceClick(pieceId); return }
+  }
+  // 点击空地：反算坐标
   const rect = $map.getBoundingClientRect()
   const cw = $map.clientWidth, ch = $map.clientHeight
   if (cw === 0 || ch === 0) return
@@ -218,6 +236,14 @@ function handleMsg(msg) {
       if (selectedPieceId === msg.payload.pieceId) {
         selectedPieceId = null; updateSelectedInfo()
       }
+      dismissPopover()
+      renderPieces()
+      break
+    }
+    case MSG.PIECE_RENAMED: {
+      const p = pieces.get(msg.payload.pieceId)
+      if (p) p.name = msg.payload.name
+      updateSelectedInfo()
       renderPieces()
       break
     }
@@ -297,33 +323,93 @@ function renderGrid() {
   $map.style.backgroundSize = bgX
 }
 
+// ====== 棋子堆叠布局 ======
+function layoutGroup(n) {
+  if (n <= 0) return { scale: 0.7, offsets: [{ x: 0, y: 0 }] }
+  // scale: 1→0.7, 2→0.55, 3→0.50, 4→0.45, 5-6→0.40, 7-9→0.34, 10-15→0.26, 16+→0.20
+  let scale, offsets = []
+  if (n === 1) {
+    scale = 0.70; offsets = [{ x: 0, y: 0 }]
+  } else if (n === 2) {
+    scale = 0.55; offsets = [{ x: -14, y: 0 }, { x: 14, y: 0 }]
+  } else if (n === 3) {
+    scale = 0.50; offsets = [{ x: 0, y: -16 }, { x: -16, y: 14 }, { x: 16, y: 14 }]
+  } else if (n === 4) {
+    scale = 0.45; offsets = [{ x: -13, y: -13 }, { x: 13, y: -13 }, { x: -13, y: 13 }, { x: 13, y: 13 }]
+  } else if (n <= 6) {
+    scale = 0.40
+    const cw = n <= 4 ? 2 : 3
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / cw), c = i % cw
+      offsets.push({ x: (c - (cw - 1) / 2) * 24, y: (r - (Math.ceil(n / cw) - 1) / 2) * 24 })
+    }
+  } else if (n <= 9) {
+    scale = 0.34
+    for (let i = 0; i < n; i++) {
+      offsets.push({ x: (i % 3 - 1) * 22, y: (Math.floor(i / 3) - 1) * 22 })
+    }
+  } else {
+    scale = Math.max(0.18, 0.30 - (n - 10) * 0.008)
+    const r = 30
+    for (let i = 0; i < n; i++) {
+      const a = (2 * Math.PI * i) / n - Math.PI / 2
+      offsets.push({ x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r) })
+    }
+  }
+  return { scale, offsets }
+}
+
 function renderPieces() {
-  // 移除旧棋子 DOM
-  $map.querySelectorAll('.piece').forEach(el => el.remove())
-  // 计算同一格子的堆叠偏移
-  const cellIndex = new Map()  // 'x,y' -> count
+  // 移除旧棋子（带退出动画的跳过立即移除）
+  const oldPieces = $map.querySelectorAll('.piece')
+  oldPieces.forEach(el => {
+    if (el.dataset.leaving) return // 已在退场动画中
+    el.remove()
+  })
+
+  // 按格子分组（包含所有玩家棋子）
+  const cellGroups = new Map() // 'x,y' → [piece, ...]
   for (const piece of pieces.values()) {
     const key = `${piece.x},${piece.y}`
-    const idx = cellIndex.get(key) || 0
-    cellIndex.set(key, idx + 1)
-    const el = document.createElement('div')
-    el.className = 'piece' + (piece.id === selectedPieceId ? ' selected' : '')
-    el.dataset.pieceId = piece.id
-    el.style.setProperty('--x', piece.x)
-    el.style.setProperty('--y', piece.y)
-    el.style.setProperty('--cols', config.cols)
-    el.style.setProperty('--rows', config.rows)
-    // 同格偏移堆叠
-    if (idx > 0) {
-      const ox = (idx % 3 - 1) * 6, oy = (Math.floor(idx / 3) - 0) * 6
-      el.style.transform = `translate(calc(-50% + ${ox}px), calc(-50% + ${oy}px))`
-    }
-    el.onclick = (e) => { e.stopPropagation(); onPieceClick(piece.id) }
-    const inner = document.createElement('div')
-    inner.className = 'piece-inner'
-    inner.style.backgroundColor = piece.color
-    el.appendChild(inner)
-    $map.appendChild(el)
+    if (!cellGroups.has(key)) cellGroups.set(key, [])
+    cellGroups.get(key).push(piece)
+  }
+
+  for (const group of cellGroups.values()) {
+    const { scale, offsets } = layoutGroup(group.length)
+
+    group.forEach((piece, i) => {
+      const el = document.createElement('div')
+      el.className = 'piece' + (piece.id === selectedPieceId ? ' selected' : '')
+      el.dataset.pieceId = piece.id
+      el.style.setProperty('--x', piece.x)
+      el.style.setProperty('--y', piece.y)
+      el.style.setProperty('--cols', config.cols)
+      el.style.setProperty('--rows', config.rows)
+      el.style.setProperty('--scale', scale)
+      el.style.setProperty('--ox', offsets[i] ? offsets[i].x : 0)
+      el.style.setProperty('--oy', offsets[i] ? offsets[i].y : 0)
+
+      const inner = document.createElement('div')
+      inner.className = 'piece-inner'
+      inner.style.backgroundColor = piece.color
+
+      el.appendChild(inner)
+
+      // 棋子名称标签（堆叠时显示在棋子下方）
+      const label = document.createElement('span')
+      label.className = 'piece-label'
+      label.textContent = piece.name || ''
+      el.appendChild(label)
+      $map.appendChild(el)
+
+      // 入场动画
+      el.animate([
+        { transform: 'translate(calc(-50% + var(--ox)*1%), calc(-50% + var(--oy)*1%)) scale(0)', opacity: 0 },
+        { transform: 'translate(calc(-50% + var(--ox)*1%), calc(-50% + var(--oy)*1%)) scale(1.2)', opacity: 1, offset: 0.7 },
+        { transform: 'translate(calc(-50% + var(--ox)*1%), calc(-50% + var(--oy)*1%)) scale(1))', opacity: 1 }
+      ], { duration: 280, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' })
+    })
   }
 }
 
@@ -353,13 +439,45 @@ function onCellClick(x, y) {
 function onPieceClick(pieceId) {
   const piece = pieces.get(pieceId)
   if (!piece) return
+  if (placementMode) { addPiece(piece.x, piece.y); return }
+  // 点击已选中的棋子 → 取消选中
+  if (selectedPieceId === pieceId) { deselectPiece(); return }
+  // 已有选中棋子：点同格其他棋子 → 切换选中；点不同格 → 移动选中棋子过去
+  if (selectedPieceId && selectedPieceId !== pieceId) {
+    const sel = pieces.get(selectedPieceId)
+    if (sel && sel.ownerId === myPlayerId) {
+      if (sel.x !== piece.x || sel.y !== piece.y) {
+        movePiece(selectedPieceId, piece.x, piece.y)
+        deselectPiece()
+        return
+      }
+      // 同格：允许切换到点击的棋子
+    }
+  }
+  // 堆叠格子弹窗
+  const siblings = []
+  for (const p of pieces.values()) {
+    if (p.x === piece.x && p.y === piece.y) siblings.push(p)
+  }
+  if (siblings.length > 1) { showCellPopover(piece.x, piece.y, siblings); return }
+  selectPiece(pieceId)
+}
+
+function selectPiece(pieceId) {
+  const piece = pieces.get(pieceId)
+  if (!piece) return
   if (piece.ownerId !== myPlayerId) {
     const owner = players.get(piece.ownerId)
     toast(`属于 ${owner ? owner.name : '未知玩家'}`)
     return
   }
   selectedPieceId = pieceId
-  placementMode = false
+  dismissPopover()
+  updateSelectedInfo()
+  renderPieces()
+}
+function deselectPiece() {
+  selectedPieceId = null
   clearPlacementHint()
   updateSelectedInfo()
   renderPieces()
@@ -368,10 +486,60 @@ function onPieceClick(pieceId) {
 function updateSelectedInfo() {
   if (selectedPieceId) {
     const p = pieces.get(selectedPieceId)
-    $selectedInfo.textContent = p ? `已选: ${p.id} (${p.x},${p.y})` : ''
+    $selectedInfo.textContent = p ? `已选: ${p.name || p.id} (${p.x},${p.y})` : ''
   } else {
     $selectedInfo.textContent = ''
   }
+}
+
+// ====== 单元格弹窗（堆叠棋子选择器）======
+let popoverEl = null
+function showCellPopover(x, y, siblings) {
+  dismissPopover()
+  // 创建弹窗容器
+  popoverEl = document.createElement('div')
+  popoverEl.className = 'cell-popover'
+  // 根据点击位置定位弹窗（尽量靠近该格，但不越界）
+  const rect = $map.getBoundingClientRect()
+  const cellW = rect.width / config.cols, cellH = rect.height / config.rows
+  let left = rect.left + (x + 0.5) * cellW
+  let top = rect.top + (y + 0.5) * cellH
+  popoverEl.style.left = left + 'px'
+  popoverEl.style.top = top + 'px'
+
+  const title = document.createElement('div')
+  title.className = 'popover-title'
+  title.textContent = `此格 ${siblings.length} 个棋子`
+  popoverEl.appendChild(title)
+
+  siblings.forEach(p => {
+    const row = document.createElement('div')
+    row.className = 'popover-row'
+    row.innerHTML = `<span class="player-dot" style="background:${p.color}"></span><span class="popover-name">${p.name||p.id}</span>`
+    row.onclick = () => { selectPiece(p.id) }
+    popoverEl.appendChild(row)
+  })
+
+  document.body.appendChild(popoverEl)
+  // 点击弹窗外关闭，点击弹窗内选中棋子（无 stopPropagation，仅判断 contains）
+  setTimeout(() => {
+    popoverEl._dismiss = (ev) => {
+      if (popoverEl && !popoverEl.contains(ev.target)) dismissPopover()
+    }
+    document.addEventListener('click', popoverEl._dismiss)
+  }, 0)
+}
+function dismissPopover() {
+  if (popoverEl) {
+    if (popoverEl._dismiss) document.removeEventListener('click', popoverEl._dismiss)
+    popoverEl.remove()
+    popoverEl = null
+  }
+}
+
+// ====== 改名 ======
+function renamePiece(pieceId, newName) {
+  send({ type: MSG.RENAME_PIECE, payload: { pieceId, name: newName } })
 }
 
 // ====== 工具栏按钮 ======
@@ -421,8 +589,23 @@ function clearPlacementHint() {
   $map.classList.remove('placement-mode')
 }
 
+document.getElementById('btn-deselect').onclick = () => {
+  if (selectedPieceId) deselectPiece()
+}
+
 document.getElementById('btn-delete').onclick = () => {
   if (selectedPieceId) removePiece(selectedPieceId)
+}
+
+document.getElementById('btn-rename').onclick = () => {
+  if (!selectedPieceId) return toast('请先选中一个棋子')
+  const piece = pieces.get(selectedPieceId)
+  if (!piece) return
+  const input = prompt('为棋子命名 (1-12字符):', piece.name || '')
+  if (input == null) return
+  const name = input.trim()
+  if (!name || name.length > 12) return toast('名称需为1-12字符')
+  renamePiece(selectedPieceId, name)
 }
 
 document.getElementById('btn-grid').onclick = () => {
