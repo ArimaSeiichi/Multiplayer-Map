@@ -1,0 +1,11 @@
+{
+  "name": "multiplayer-map",
+  "version": "1.0.0",
+  "description": "多人方格地图实时沙盒游戏",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": { "ws": "^8.21.0" }
+}
