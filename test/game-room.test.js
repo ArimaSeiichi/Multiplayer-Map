@@ -58,6 +58,58 @@ test('addPiece creates piece owned by player and broadcasts pieceAdded', () => {
   assert.ok(piece.id)
 })
 
+test('movePiece: owner can move own piece', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 0, y: 0 } })
+  const pieceId = room._snapshot().pieces[0].id
+  const msgs = room.handle(a, { type: MSG.MOVE_PIECE, payload: { pieceId, x: 4, y: 4 } })
+  assert.strictEqual(msgs.length, 1)
+  assert.strictEqual(msgs[0].type, MSG.PIECE_MOVED)
+  assert.ok(!msgs[0].to)
+  assert.strictEqual(msgs[0].payload.pieceId, pieceId)
+  assert.strictEqual(msgs[0].payload.x, 4)
+  assert.strictEqual(msgs[0].payload.y, 4)
+  assert.strictEqual(msgs[0].payload.ownerId, a)
+  assert.strictEqual(room._snapshot().pieces[0].x, 4)
+  assert.strictEqual(room._snapshot().pieces[0].y, 4)
+})
+
+test('movePiece: non-owner gets FORBIDDEN error, piece unchanged (权限核心)', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  const { playerId: b } = room.join({ name: 'B', color: '#00f' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 0, y: 0 } })
+  const pieceId = room._snapshot().pieces[0].id
+  // B tries to move A's piece
+  const msgs = room.handle(b, { type: MSG.MOVE_PIECE, payload: { pieceId, x: 4, y: 4 } })
+  assert.strictEqual(msgs.length, 1)
+  assert.strictEqual(msgs[0].type, MSG.ERROR)
+  assert.strictEqual(msgs[0].to, b)
+  assert.strictEqual(msgs[0].payload.code, 'FORBIDDEN')
+  // piece unchanged
+  assert.strictEqual(room._snapshot().pieces[0].x, 0)
+  assert.strictEqual(room._snapshot().pieces[0].y, 0)
+})
+
+test('movePiece: non-existent piece returns error', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  const msgs = room.handle(a, { type: MSG.MOVE_PIECE, payload: { pieceId: 'nonexistent', x: 0, y: 0 } })
+  assert.strictEqual(msgs[0].type, MSG.ERROR)
+})
+
+test('movePiece: out of bounds returns error and does not move', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 0, y: 0 } })
+  const pieceId = room._snapshot().pieces[0].id
+  const msgs = room.handle(a, { type: MSG.MOVE_PIECE, payload: { pieceId, x: 99, y: 0 } })
+  assert.strictEqual(msgs[0].type, MSG.ERROR)
+  assert.strictEqual(msgs[0].payload.code, 'OUT_OF_BOUNDS')
+  assert.strictEqual(room._snapshot().pieces[0].x, 0)
+})
+
 test('addPiece out of bounds returns error', () => {
   const room = new GameRoom({ rows: 5, cols: 5 })
   const { playerId: a } = room.join({ name: 'A', color: '#f00' })

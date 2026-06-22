@@ -99,7 +99,21 @@ class GameRoom {
     this.pieces.set(id, piece)
     return this._broadcast(MSG.PIECE_ADDED, { piece })
   }
-  _movePiece(playerId, { pieceId, x, y }) { return this._err(playerId, 'not implemented') }
+  _movePiece(playerId, { pieceId, x, y }) {
+    const piece = this.pieces.get(pieceId)
+    if (!piece) {
+      return this._reply(playerId, MSG.ERROR, { code: 'NO_PIECE', message: '棋子不存在' })
+    }
+    if (piece.ownerId !== playerId) {
+      return this._reply(playerId, MSG.ERROR, { code: 'FORBIDDEN', message: '无权操作他人棋子' })
+    }
+    if (!inBounds(x, y, this.config.rows, this.config.cols)) {
+      return this._reply(playerId, MSG.ERROR, { code: 'OUT_OF_BOUNDS', message: '坐标越界' })
+    }
+    piece.x = x
+    piece.y = y
+    return this._broadcast(MSG.PIECE_MOVED, { pieceId, x, y, ownerId: piece.ownerId })
+  }
   _removePiece(playerId, { pieceId }) { return this._err(playerId, 'not implemented') }
   _setGrid({ rows, cols }) { return this._err('', 'not implemented') }
   _changeColor(playerId, color) { return this._err(playerId, 'not implemented') }
