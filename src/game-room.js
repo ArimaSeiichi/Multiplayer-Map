@@ -1,0 +1,110 @@
+const { MSG, validateCoords, validateMovePiece, validateRemovePiece, validateSetGrid, validateColor } = require('./protocol')
+const { clamp, inBounds, clampToGrid } = require('./utils')
+
+class GameRoom {
+  constructor({ rows = 10, cols = 10, reconnectTimeoutMs = 30000 } = {}) {
+    this.config = { rows, cols }
+    this.reconnectTimeoutMs = reconnectTimeoutMs
+    this.players = new Map()
+    this.pieces = new Map()
+    this._nextPlayerId = 1
+    this._nextPieceId = 1
+  }
+
+  _err(playerId, message) {
+    return [{ to: playerId, type: MSG.ERROR, payload: { code: 'BAD_ARGS', message } }]
+  }
+
+  _reply(to, type, payload) { return [{ to, type, payload }] }
+  _broadcast(type, payload) { return [{ type, payload }] }
+
+  _snapshot() {
+    return {
+      players: Array.from(this.players.values()),
+      pieces: Array.from(this.pieces.values()),
+      config: { ...this.config },
+    }
+  }
+
+  join({ name, color }, now = Date.now()) {
+    // Reconnect: if an offline player with this name is within window, reuse playerId
+    for (const p of this.players.values()) {
+      if (p.name === name && !p.isOnline && p.offlineSince != null
+          && (now - p.offlineSince) <= this.reconnectTimeoutMs) {
+        p.isOnline = true
+        p.offlineSince = null
+        p.color = color
+        const snap = this._snapshot()
+        return {
+          playerId: p.id,
+          messages: [
+            ...this._reply(p.id, MSG.JOINED, { playerId: p.id, ...snap }),
+            ...this._broadcast(MSG.PLAYER_JOINED, { player: { ...p } }),
+          ],
+        }
+      }
+    }
+    // New player
+    const id = `p${this._nextPlayerId++}`
+    const player = { id, name, color, isOnline: true, offlineSince: null }
+    this.players.set(id, player)
+    const snap = this._snapshot()
+    return {
+      playerId: id,
+      messages: [
+        ...this._reply(id, MSG.JOINED, { playerId: id, ...snap }),
+        ...this._broadcast(MSG.PLAYER_JOINED, { player: { ...player } }),
+      ],
+    }
+  }
+
+  handle(playerId, message, now = Date.now()) {
+    const player = this.players.get(playerId)
+    if (!player || !player.isOnline) return this._reply(playerId, MSG.ERROR, { code: 'NO_PLAYER', message: '请先加入' })
+    const p = message.payload || {}
+    switch (message.type) {
+      case MSG.ADD_PIECE: {
+        const v = validateCoords(p); if (!v.ok) return this._err(playerId, v.error)
+        return this._addPiece(playerId, v.value)
+      }
+      case MSG.MOVE_PIECE: {
+        const v = validateMovePiece(p); if (!v.ok) return this._err(playerId, v.error)
+        return this._movePiece(playerId, v.value)
+      }
+      case MSG.REMOVE_PIECE: {
+        const v = validateRemovePiece(p); if (!v.ok) return this._err(playerId, v.error)
+        return this._removePiece(playerId, v.value)
+      }
+      case MSG.SET_GRID: {
+        const v = validateSetGrid(p); if (!v.ok) return this._err(playerId, v.error)
+        return this._setGrid(v.value)
+      }
+      case MSG.CHANGE_COLOR: {
+        const v = validateColor(p); if (!v.ok) return this._err(playerId, v.error)
+        return this._changeColor(playerId, v.value.color)
+      }
+      case MSG.HEARTBEAT: return []
+      default: return this._err(playerId, '未知消息类型')
+    }
+  }
+
+  // --- piece ops stubs (filled in Tasks 5-8) ---
+  _addPiece(playerId, { x, y }) { return this._err(playerId, 'not implemented') }
+  _movePiece(playerId, { pieceId, x, y }) { return this._err(playerId, 'not implemented') }
+  _removePiece(playerId, { pieceId }) { return this._err(playerId, 'not implemented') }
+  _setGrid({ rows, cols }) { return this._err('', 'not implemented') }
+  _changeColor(playerId, color) { return this._err(playerId, 'not implemented') }
+
+  // --- disconnect (filled in Task 10) ---
+  markOffline(playerId, now = Date.now()) {
+    const player = this.players.get(playerId)
+    if (!player || !player.isOnline) return []
+    player.isOnline = false
+    player.offlineSince = now
+    return this._broadcast(MSG.PLAYER_LEFT, { playerId })
+  }
+
+  sweepOffline(now = Date.now()) { return [] }
+}
+
+module.exports = { GameRoom }
