@@ -8,7 +8,7 @@
 </head>
 <body>
   <!-- 主题切换（全局） -->
-  <button id="theme-btn" class="theme-toggle"></button>
+  <button id="theme-btn" class="theme-toggle" aria-label="切换主题"></button>
 
   <!-- ====== 进入页 ====== -->
   <div id="setup-screen">
@@ -56,15 +56,15 @@
       <div id="map"></div>
     </div>
     <div id="toolbar">
-      <button id="btn-add" class="primary"></button>
-      <button id="btn-delete" class="danger"></button>
-      <button id="btn-grid"></button>
-      <button id="btn-color"></button>
+      <button id="btn-add" class="primary" aria-label="生成棋子"></button>
+      <button id="btn-delete" class="danger" aria-label="删除选中"></button>
+      <button id="btn-grid" aria-label="修改地图大小"></button>
+      <button id="btn-color" aria-label="修改颜色"></button>
       <span id="selected-info" style="font-size:0.8rem;color:var(--text-secondary)"></span>
     </div>
   </div>
 
-  <div id="toast"></div>
+  <div id="toast" aria-live="polite"></div>
 
   <script src="icons.js"></script>
   <script src="app.js"></script>
