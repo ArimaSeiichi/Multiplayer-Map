@@ -125,7 +125,19 @@ class GameRoom {
     this.pieces.delete(pieceId)
     return this._broadcast(MSG.PIECE_REMOVED, { pieceId })
   }
-  _setGrid({ rows, cols }) { return this._err('', 'not implemented') }
+  _setGrid({ rows, cols }) {
+    this.config = { rows, cols }
+    const messages = [...this._broadcast(MSG.GRID_CHANGED, { rows, cols })]
+    for (const piece of this.pieces.values()) {
+      const clamped = clampToGrid(piece.x, piece.y, rows, cols)
+      if (clamped.x !== piece.x || clamped.y !== piece.y) {
+        piece.x = clamped.x
+        piece.y = clamped.y
+        messages.push({ type: MSG.PIECE_MOVED, payload: { pieceId: piece.id, x: piece.x, y: piece.y, ownerId: piece.ownerId } })
+      }
+    }
+    return messages
+  }
   _changeColor(playerId, color) { return this._err(playerId, 'not implemented') }
 
   // --- disconnect (filled in Task 10) ---

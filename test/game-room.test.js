@@ -151,3 +151,37 @@ test('removePiece: non-existent piece returns error', () => {
   assert.strictEqual(msgs[0].type, MSG.ERROR)
   assert.strictEqual(msgs[0].payload.code, 'NO_PIECE')
 })
+
+test('setGrid changes map config and broadcasts gridChanged', () => {
+  const room = new GameRoom({ rows: 8, cols: 8 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  const msgs = room.handle(a, { type: MSG.SET_GRID, payload: { rows: 5, cols: 10 } })
+  const gridMsg = msgs.find(m => m.type === MSG.GRID_CHANGED)
+  assert.ok(gridMsg)
+  assert.deepStrictEqual(gridMsg.payload, { rows: 5, cols: 10 })
+  assert.strictEqual(room._snapshot().config.rows, 5)
+  assert.strictEqual(room._snapshot().config.cols, 10)
+})
+
+test('setGrid clamps pieces that are now out of range', () => {
+  const room = new GameRoom({ rows: 10, cols: 10 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 8, y: 9 } })
+  const pieceId = room._snapshot().pieces[0].id
+  const msgs = room.handle(a, { type: MSG.SET_GRID, payload: { rows: 5, cols: 5 } })
+  // should broadcast gridChanged + pieceMoved for clamped piece
+  const movedMsg = msgs.find(m => m.type === MSG.PIECE_MOVED && m.payload.pieceId === pieceId)
+  assert.ok(movedMsg, 'expected pieceMoved for clamped piece')
+  // clamped to cols-1=4, rows-1=4
+  assert.strictEqual(movedMsg.payload.x, 4)
+  assert.strictEqual(movedMsg.payload.y, 4)
+})
+
+test('setGrid: pieces in bounds are not moved', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 2, y: 3 } })
+  const msgs = room.handle(a, { type: MSG.SET_GRID, payload: { rows: 6, cols: 6 } })
+  const movedMsgs = msgs.filter(m => m.type === MSG.PIECE_MOVED)
+  assert.strictEqual(movedMsgs.length, 0, 'piece in bounds should not generate move')
+})
