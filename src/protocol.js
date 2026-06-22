@@ -38,12 +38,12 @@ function validateJoin(payload) {
   if (!color) color = DEFAULT_COLOR
   if (color.length > 20) return fail('颜色无效')
   const result = { name, color }
-  // Optional rows/cols — if present, validate with same 3-50 rule
+  // Optional rows/cols — if present, validate with same 3-1000 rule
   if (payload.rows != null || payload.cols != null) {
     const rows = Number(payload.rows)
     const cols = Number(payload.cols)
     if (!Number.isInteger(rows) || !Number.isInteger(cols)) return fail('行列需为整数')
-    if (rows < 3 || rows > 50 || cols < 3 || cols > 50) return fail('行列范围3-50')
+    if (rows < 3 || rows > 1000 || cols < 3 || cols > 1000) return fail('行列范围3-1000')
     result.rows = rows
     result.cols = cols
   }
@@ -53,7 +53,7 @@ function validateJoin(payload) {
 function validateSetGrid(payload) {
   const rows = Number(payload && payload.rows), cols = Number(payload && payload.cols)
   if (!Number.isInteger(rows) || !Number.isInteger(cols)) return fail('行列需为整数')
-  if (rows < 3 || rows > 50 || cols < 3 || cols > 50) return fail('行列范围3-50')
+  if (rows < 3 || rows > 1000 || cols < 3 || cols > 1000) return fail('行列范围3-1000')
   return ok({ rows, cols })
 }
 

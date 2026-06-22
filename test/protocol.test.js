@@ -46,9 +46,10 @@ test('validateJoin accepts optional rows/cols within range', () => {
 
 test('validateJoin rejects rows/cols out of range', () => {
   assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 2, cols: 5 }).ok, false)
-  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 51, cols: 5 }).ok, false)
-  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 5, cols: 51 }).ok, false)
+  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 1001, cols: 5 }).ok, false)
+  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 5, cols: 1001 }).ok, false)
   assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 'a', cols: 5 }).ok, false)
+  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 1000, cols: 1000 }).ok, true)
 })
 
 test('validateJoin leaves rows/cols undefined when absent', () => {
@@ -59,10 +60,11 @@ test('validateJoin leaves rows/cols undefined when absent', () => {
 })
 test('validateSetGrid rejects out of range', () => {
   assert.strictEqual(validateSetGrid({ rows: 2, cols: 5 }).ok, false)
-  assert.strictEqual(validateSetGrid({ rows: 51, cols: 5 }).ok, false)
-  assert.strictEqual(validateSetGrid({ rows: 5, cols: 51 }).ok, false)
+  assert.strictEqual(validateSetGrid({ rows: 1001, cols: 5 }).ok, false)
+  assert.strictEqual(validateSetGrid({ rows: 5, cols: 1001 }).ok, false)
   assert.strictEqual(validateSetGrid({ rows: 'a', cols: 5 }).ok, false)
   assert.strictEqual(validateSetGrid({ rows: 10, cols: 20 }).ok, true)
+  assert.strictEqual(validateSetGrid({ rows: 1000, cols: 1000 }).ok, true)
   assert.deepStrictEqual(validateSetGrid({ rows: 10, cols: 20 }).value, { rows: 10, cols: 20 })
 })
 
