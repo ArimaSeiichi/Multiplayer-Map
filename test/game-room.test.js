@@ -42,3 +42,28 @@ test('join with same name as still-online player creates separate player', () =>
   const second = room.join({ name: 'Bob', color: '#0f0' })
   assert.notStrictEqual(second.playerId, first.playerId)
 })
+
+test('addPiece creates piece owned by player and broadcasts pieceAdded', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#ff0000' })
+  const msgs = room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 2, y: 3 } })
+  assert.strictEqual(msgs.length, 1)
+  assert.strictEqual(msgs[0].type, MSG.PIECE_ADDED)
+  assert.ok(!msgs[0].to, 'should be broadcast')
+  const piece = msgs[0].payload.piece
+  assert.strictEqual(piece.ownerId, a)
+  assert.strictEqual(piece.x, 2)
+  assert.strictEqual(piece.y, 3)
+  assert.strictEqual(piece.color, '#ff0000')
+  assert.ok(piece.id)
+})
+
+test('addPiece out of bounds returns error', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  const msgs = room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 9, y: 9 } })
+  assert.strictEqual(msgs.length, 1)
+  assert.strictEqual(msgs[0].type, MSG.ERROR)
+  assert.strictEqual(msgs[0].to, a)
+  assert.strictEqual(room._snapshot().pieces.length, 0)
+})

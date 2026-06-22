@@ -89,7 +89,16 @@ class GameRoom {
   }
 
   // --- piece ops stubs (filled in Tasks 5-8) ---
-  _addPiece(playerId, { x, y }) { return this._err(playerId, 'not implemented') }
+  _addPiece(playerId, { x, y }) {
+    if (!inBounds(x, y, this.config.rows, this.config.cols)) {
+      return this._reply(playerId, MSG.ERROR, { code: 'OUT_OF_BOUNDS', message: '坐标越界' })
+    }
+    const player = this.players.get(playerId)
+    const id = `c${this._nextPieceId++}`
+    const piece = { id, ownerId: playerId, x, y, color: player.color }
+    this.pieces.set(id, piece)
+    return this._broadcast(MSG.PIECE_ADDED, { piece })
+  }
   _movePiece(playerId, { pieceId, x, y }) { return this._err(playerId, 'not implemented') }
   _removePiece(playerId, { pieceId }) { return this._err(playerId, 'not implemented') }
   _setGrid({ rows, cols }) { return this._err('', 'not implemented') }
