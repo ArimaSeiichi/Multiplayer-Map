@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>多人方格地图</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 主题切换（全局） -->
+  <button id="theme-btn" class="theme-toggle"></button>
+
+  <!-- ====== 进入页 ====== -->
+  <div id="setup-screen">
+    <h1>多人方格地图</h1>
+    <label>
+      昵称
+      <input type="text" id="name-input" placeholder="输入昵称" maxlength="20" autocomplete="off">
+    </label>
+    <label>
+      颜色
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center" id="color-presets"></div>
+    </label>
+    <button type="button" id="random-color-btn" style="display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;max-width:300px;width:100%">
+      <span id="random-color-icon"></span><span>随机颜色</span>
+    </button>
+    <div class="row-cols">
+      <div>
+        <label>行数</label>
+        <div class="num-input">
+          <button id="rows-minus">-</button>
+          <input type="number" id="rows-input" value="10" min="3" max="50">
+          <button id="rows-plus">+</button>
+        </div>
+      </div>
+      <div>
+        <label>列数</label>
+        <div class="num-input">
+          <button id="cols-minus">-</button>
+          <input type="number" id="cols-input" value="10" min="3" max="50">
+          <button id="cols-plus">+</button>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="join-btn">加入地图</button>
+  </div>
+
+  <!-- ====== 地图页 ====== -->
+  <div id="game-screen">
+    <div id="top-bar">
+      <span style="font-weight:600;font-size:0.9rem">玩家</span>
+      <div id="player-list"></div>
+      <span id="online-count" style="font-size:0.8rem;color:var(--text-secondary)"></span>
+    </div>
+    <div id="map-wrap">
+      <div id="map"></div>
+    </div>
+    <div id="toolbar">
+      <button id="btn-add" class="primary"></button>
+      <button id="btn-delete" class="danger"></button>
+      <button id="btn-grid"></button>
+      <button id="btn-color"></button>
+      <span id="selected-info" style="font-size:0.8rem;color:var(--text-secondary)"></span>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
