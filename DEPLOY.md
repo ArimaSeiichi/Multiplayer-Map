@@ -51,6 +51,22 @@ sudo firewall-cmd --reload
 ./deploy.sh restart   # 重启
 ./deploy.sh status    # 查看运行状态
 ./deploy.sh logs      # 查看实时日志（Ctrl+C 退出）
+./deploy.sh update    # 从 GitHub 拉取更新并重启服务
+```
+
+## 更新部署（推荐流程）
+
+本地开发完成后，推送 stable 分支到 GitHub，再在服务器拉取更新：
+
+```bash
+# 本地：推送更新到 GitHub
+git push origin stable:main
+
+# 服务器：一键拉取并重启
+./deploy.sh update
+```
+
+`deploy.sh update` 会自动依次执行：`git pull` → `npm install` → `./deploy.sh restart`。
 ```
 
 ## 环境要求

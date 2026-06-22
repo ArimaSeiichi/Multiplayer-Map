@@ -39,7 +39,8 @@ case "$CMD" in
   restart)  ACTION="restart" ;;
   status)   ACTION="status" ;;
   logs)     ACTION="logs" ;;
-  *) echo "用法: $0 {start|stop|restart|status|logs}"; exit 1 ;;
+  update)   ACTION="update" ;;
+  *) echo "用法: $0 {start|stop|restart|status|logs|update}"; exit 1 ;;
 esac
 
 # ---------- 辅助函数 ----------
@@ -145,6 +146,32 @@ do_logs() {
   fi
 }
 
+do_update() {
+  info "从 GitHub 拉取最新代码..."
+  if ! git pull origin main 2>&1; then
+    err "拉取失败：请检查网络连接和 git 配置 (git remote -v)"
+    exit 1
+  fi
+  ok "代码已同步"
+
+  # 安装/更新依赖
+  info "检查依赖..."
+  npm install --omit=dev --no-audit --no-fund --loglevel=error
+  ok "依赖已更新"
+
+  # 若服务在运行则重启，否则提示启动
+  if is_running; then
+    info "服务运行中，执行重启..."
+    do_stop
+    # 短暂等待端口释放
+    sleep 1
+    do_start
+  else
+    info "服务未运行，执行启动..."
+    do_start
+  fi
+}
+
 # ---------- 执行 ----------
 case "$ACTION" in
   start)   do_start ;;
@@ -152,4 +179,5 @@ case "$ACTION" in
   restart) do_stop; do_start ;;
   status)  do_status ;;
   logs)    do_logs ;;
+  update)  do_update ;;
 esac
