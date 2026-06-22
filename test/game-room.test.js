@@ -212,3 +212,38 @@ test('changeColor only affects own pieces', () => {
   // B's piece color unchanged
   assert.ok(room._snapshot().pieces.find(p => p.ownerId === b && p.color === '#00f'))
 })
+
+test('markOffline sets player offline and broadcasts playerLeft', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' }, 1000)
+  const msgs = room.markOffline(a, 2000)
+  assert.strictEqual(msgs.length, 1)
+  assert.strictEqual(msgs[0].type, MSG.PLAYER_LEFT)
+  assert.strictEqual(msgs[0].payload.playerId, a)
+  assert.strictEqual(room._snapshot().players[0].isOnline, false)
+})
+
+test('sweepOffline removes pieces of players offline beyond timeout', () => {
+  const room = new GameRoom({ rows: 5, cols: 5, reconnectTimeoutMs: 1000 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' }, 1000)
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 1, y: 1 } }, 1000)
+  room.markOffline(a, 2000)
+  // within window: pieces stay
+  let msgs = room.sweepOffline(2500)
+  assert.strictEqual(msgs.length, 0, 'no sweep within window')
+  assert.strictEqual(room._snapshot().pieces.length, 1)
+  // after window: pieces removed
+  msgs = room.sweepOffline(3500)
+  assert.strictEqual(msgs.length, 1, 'one pieceRemoved broadcast')
+  assert.strictEqual(msgs[0].type, MSG.PIECE_REMOVED)
+  assert.strictEqual(room._snapshot().pieces.length, 0)
+  assert.strictEqual(room._snapshot().players.length, 0)
+})
+
+test('sweepOffline keeps player if still online', () => {
+  const room = new GameRoom({ rows: 5, cols: 5, reconnectTimeoutMs: 1000 })
+  room.join({ name: 'A', color: '#f00' }, 1000)
+  const msgs = room.sweepOffline(99999)
+  assert.strictEqual(msgs.length, 0)
+  assert.strictEqual(room._snapshot().players.length, 1)
+})

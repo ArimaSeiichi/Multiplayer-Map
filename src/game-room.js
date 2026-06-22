@@ -160,7 +160,22 @@ class GameRoom {
     return this._broadcast(MSG.PLAYER_LEFT, { playerId })
   }
 
-  sweepOffline(now = Date.now()) { return [] }
+  sweepOffline(now = Date.now()) {
+    const messages = []
+    for (const [pid, player] of this.players) {
+      if (player.isOnline) continue
+      if (player.offlineSince != null && (now - player.offlineSince) > this.reconnectTimeoutMs) {
+        for (const [pieceId, piece] of this.pieces) {
+          if (piece.ownerId === pid) {
+            this.pieces.delete(pieceId)
+            messages.push({ type: MSG.PIECE_REMOVED, payload: { pieceId } })
+          }
+        }
+        this.players.delete(pid)
+      }
+    }
+    return messages
+  }
 }
 
 module.exports = { GameRoom }
