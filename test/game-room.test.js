@@ -119,3 +119,35 @@ test('addPiece out of bounds returns error', () => {
   assert.strictEqual(msgs[0].to, a)
   assert.strictEqual(room._snapshot().pieces.length, 0)
 })
+
+test('removePiece: owner can remove own piece', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 0, y: 0 } })
+  const pieceId = room._snapshot().pieces[0].id
+  const msgs = room.handle(a, { type: MSG.REMOVE_PIECE, payload: { pieceId } })
+  assert.strictEqual(msgs.length, 1)
+  assert.strictEqual(msgs[0].type, MSG.PIECE_REMOVED)
+  assert.strictEqual(msgs[0].payload.pieceId, pieceId)
+  assert.strictEqual(room._snapshot().pieces.length, 0)
+})
+
+test('removePiece: non-owner gets FORBIDDEN error (权限核心)', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  const { playerId: b } = room.join({ name: 'B', color: '#00f' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 0, y: 0 } })
+  const pieceId = room._snapshot().pieces[0].id
+  const msgs = room.handle(b, { type: MSG.REMOVE_PIECE, payload: { pieceId } })
+  assert.strictEqual(msgs[0].type, MSG.ERROR)
+  assert.strictEqual(msgs[0].payload.code, 'FORBIDDEN')
+  assert.strictEqual(room._snapshot().pieces.length, 1, 'piece should still exist')
+})
+
+test('removePiece: non-existent piece returns error', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  const msgs = room.handle(a, { type: MSG.REMOVE_PIECE, payload: { pieceId: 'nope' } })
+  assert.strictEqual(msgs[0].type, MSG.ERROR)
+  assert.strictEqual(msgs[0].payload.code, 'NO_PIECE')
+})
