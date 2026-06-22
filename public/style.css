@@ -118,18 +118,16 @@ html, body {
   padding: 8px; min-height: 0;
 }
 #map {
-  position: relative; display: grid;
+  position: relative;
   aspect-ratio: var(--cols) / var(--rows);
   width: 100%; max-height: 100%; max-width: 100%;
-  background: var(--surface); border: 1px solid var(--border);
+  background-color: var(--cell-bg);
+  border: 1px solid var(--border);
   border-radius: 4px; overflow: hidden;
-}
-.cell {
-  border: 1px solid var(--cell-border); background: var(--cell-bg);
   cursor: pointer;
 }
-.cell:hover { background: var(--cell-hover); }
-.cell.placement-mode { cursor: crosshair; }
+/* 网格线由 app.js 用 #map 背景图绘制（无 cell DOM，支持超大网格）*/
+#map.placement-mode { cursor: crosshair; }
 
 /* 棋子 */
 .piece {

@@ -91,16 +91,29 @@ document.getElementById('random-color-btn').onclick = () => {
 
 // 行列步进按钮
 document.getElementById('rows-minus').onclick = () => { $rows.value = Math.max(3, +$rows.value - 1) }
-document.getElementById('rows-plus').onclick = () => { $rows.value = Math.min(50, +$rows.value + 1) }
+document.getElementById('rows-plus').onclick = () => { $rows.value = Math.min(1000, +$rows.value + 1) }
 document.getElementById('cols-minus').onclick = () => { $cols.value = Math.max(3, +$cols.value - 1) }
-document.getElementById('cols-plus').onclick = () => { $cols.value = Math.min(50, +$cols.value + 1) }
+document.getElementById('cols-plus').onclick = () => { $cols.value = Math.min(1000, +$cols.value + 1) }
+
+// #map 单个 click 监听：反算格子坐标（不再为每格建 DOM，支持 1000×1000）
+// 点棋子时 onPieceClick 内 e.stopPropagation()，不会冒泡到此；点空白格才触发
+$map.onclick = (e) => {
+  // 只处理点击 $map 空白处（点棋子时 onPieceClick 已 stopPropagation，不会到此）
+  if (e.target !== $map) return
+  const rect = $map.getBoundingClientRect()
+  if (rect.width === 0 || rect.height === 0) return
+  const cellW = rect.width / config.cols, cellH = rect.height / config.rows
+  const x = Math.floor((e.clientX - rect.left) / cellW)
+  const y = Math.floor((e.clientY - rect.top) / cellH)
+  if (x >= 0 && x < config.cols && y >= 0 && y < config.rows) onCellClick(x, y)
+}
 
 // 加入按钮
 document.getElementById('join-btn').onclick = () => {
   const name = $name.value.trim()
   if (!name) return toast('请输入昵称')
-  const rows = Math.max(3, Math.min(50, +$rows.value || 10))
-  const cols = Math.max(3, Math.min(50, +$cols.value || 10))
+  const rows = Math.max(3, Math.min(1000, +$rows.value || 10))
+  const cols = Math.max(3, Math.min(1000, +$cols.value || 10))
   config = { rows, cols }
   connect(name, selectedColor, rows, cols)
 }
@@ -221,29 +234,19 @@ function renderAll() {
 function renderGrid() {
   $map.style.setProperty('--cols', config.cols)
   $map.style.setProperty('--rows', config.rows)
-  $map.style.gridTemplateColumns = `repeat(${config.cols}, 1fr)`
-  $map.style.gridTemplateRows = `repeat(${config.rows}, 1fr)`
   // 限制最大尺寸 (手机横屏时 map 不超过容器)
   const wrapW = $mapWrap.clientWidth, wrapH = $mapWrap.clientHeight
   const cellSize = Math.min(wrapW / config.cols, wrapH / config.rows)
   $map.style.width = `${cellSize * config.cols}px`
   $map.style.height = `${cellSize * config.rows}px`
-  // 重新生成格子 (performance: 仅在行列变化时重建)
-  if (+$map.dataset.cols !== config.cols || +$map.dataset.rows !== config.rows) {
-    $map.dataset.cols = config.cols
-    $map.dataset.rows = config.rows
-    $map.innerHTML = ''
-    for (let y = 0; y < config.rows; y++) {
-      for (let x = 0; x < config.cols; x++) {
-        const cell = document.createElement('div')
-        cell.className = 'cell'
-        cell.dataset.x = x; cell.dataset.y = y
-        cell.onclick = () => onCellClick(x, y)
-        if (placementMode) cell.classList.add('placement-mode')
-        $map.appendChild(cell)
-      }
-    }
-  }
+  // 用 CSS 背景画网格线，不再为每个格子创建 DOM（支持 1000×1000 而不卡死浏览器）
+  // 背景图大小 = 单格尺寸，repeat 平铺出网格线
+  const bgX = `${cellSize}px ${cellSize}px`
+  $map.style.backgroundImage =
+    'linear-gradient(to right, var(--cell-border) 1px, transparent 1px),' +
+    'linear-gradient(to bottom, var(--cell-border) 1px, transparent 1px)'
+  $map.style.backgroundSize = bgX
+  // 放置模式光标由 #map.placement-mode 控制（不再遍历 .cell）
 }
 
 function renderPieces() {
@@ -329,8 +332,8 @@ document.getElementById('btn-add').onclick = () => {
   if (!placementMode) { clearPlacementHint(); return }
   selectedPieceId = null; updateSelectedInfo()
   toast('点击地图上的格子放置棋子 (按 ESC 取消)')
-  // 给 grid cells 加 class
-  $map.querySelectorAll('.cell').forEach(c => c.classList.add('placement-mode'))
+  // 放置模式光标由 #map.placement-mode 控制（不再遍历 .cell）
+  $map.classList.add('placement-mode')
   // mousemove 预览 (桌面端)
   $map.onmousemove = (e) => {
     if (!placementMode) return
@@ -365,7 +368,7 @@ function showPlacementHint(x, y) {
 function clearPlacementHint() {
   if (placementHint) { placementHint.el.remove(); placementHint = null }
   $map.onmousemove = null
-  $map.querySelectorAll('.cell').forEach(c => c.classList.remove('placement-mode'))
+  $map.classList.remove('placement-mode')
 }
 
 document.getElementById('btn-delete').onclick = () => {
@@ -373,12 +376,12 @@ document.getElementById('btn-delete').onclick = () => {
 }
 
 document.getElementById('btn-grid').onclick = () => {
-  const rows = prompt('行数 (3-50):', config.rows)
+  const rows = prompt('行数 (3-1000):', config.rows)
   if (rows == null) return
-  const cols = prompt('列数 (3-50):', config.cols)
+  const cols = prompt('列数 (3-1000):', config.cols)
   if (cols == null) return
-  const r = Math.max(3, Math.min(50, +rows || 10))
-  const c = Math.max(3, Math.min(50, +cols || 10))
+  const r = Math.max(3, Math.min(1000, +rows || 10))
+  const c = Math.max(3, Math.min(1000, +cols || 10))
   if (r !== config.rows || c !== config.cols) setGrid(r, c)
 }
 
