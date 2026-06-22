@@ -169,7 +169,6 @@ html, body {
 #toolbar button:active { opacity: 0.7; }
 #toolbar button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
 #toolbar button.danger { color: var(--danger); }
-#toolbar button .btn-icon { width: 20px; height: 20px; flex-shrink: 0; }
 
 /* ====== Toast ====== */
 #toast {

@@ -37,7 +37,17 @@ function validateJoin(payload) {
   let color = typeof payload.color === 'string' ? payload.color.trim() : ''
   if (!color) color = DEFAULT_COLOR
   if (color.length > 20) return fail('颜色无效')
-  return ok({ name, color })
+  const result = { name, color }
+  // Optional rows/cols — if present, validate with same 3-50 rule
+  if (payload.rows != null || payload.cols != null) {
+    const rows = Number(payload.rows)
+    const cols = Number(payload.cols)
+    if (!Number.isInteger(rows) || !Number.isInteger(cols)) return fail('行列需为整数')
+    if (rows < 3 || rows > 50 || cols < 3 || cols > 50) return fail('行列范围3-50')
+    result.rows = rows
+    result.cols = cols
+  }
+  return ok(result)
 }
 
 function validateSetGrid(payload) {

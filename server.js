@@ -65,7 +65,7 @@ function createServer({ roomOptions = {}, reconnectTimeoutMs } = {}) {
       dispatch(room.handle(playerId, msg, Date.now()))
     })
     socket.on('close', () => {
-      if (playerId) {
+      if (playerId && sessions.get(playerId) === socket) {
         sessions.delete(playerId)
         dispatch(room.markOffline(playerId, Date.now()))
       }

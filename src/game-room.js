@@ -26,7 +26,11 @@ class GameRoom {
     }
   }
 
-  join({ name, color }, now = Date.now()) {
+  join({ name, color, rows, cols }, now = Date.now()) {
+    // First joiner can set the room config
+    if (this.players.size === 0 && rows != null && cols != null) {
+      this.config = { rows, cols }
+    }
     // Reconnect: if an offline player with this name is within window, reuse playerId
     for (const p of this.players.values()) {
       if (p.name === name && !p.isOnline && p.offlineSince != null

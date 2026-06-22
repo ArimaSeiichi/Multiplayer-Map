@@ -36,6 +36,27 @@ test('validateJoin falls back to defaults for empty name/color (规范§六 后�
   assert.strictEqual(validateJoin({ name: 'A', color: '#f00' }).value.color, '#f00')
 })
 
+test('validateJoin accepts optional rows/cols within range', () => {
+  const r1 = validateJoin({ name: 'A', color: '#f00', rows: 15, cols: 20 })
+  assert.strictEqual(r1.ok, true)
+  assert.strictEqual(r1.value.name, 'A')
+  assert.strictEqual(r1.value.rows, 15)
+  assert.strictEqual(r1.value.cols, 20)
+})
+
+test('validateJoin rejects rows/cols out of range', () => {
+  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 2, cols: 5 }).ok, false)
+  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 51, cols: 5 }).ok, false)
+  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 5, cols: 51 }).ok, false)
+  assert.strictEqual(validateJoin({ name: 'A', color: '#f00', rows: 'a', cols: 5 }).ok, false)
+})
+
+test('validateJoin leaves rows/cols undefined when absent', () => {
+  const r = validateJoin({ name: 'A', color: '#f00' })
+  assert.strictEqual(r.ok, true)
+  assert.strictEqual(r.value.rows, undefined)
+  assert.strictEqual(r.value.cols, undefined)
+})
 test('validateSetGrid rejects out of range', () => {
   assert.strictEqual(validateSetGrid({ rows: 2, cols: 5 }).ok, false)
   assert.strictEqual(validateSetGrid({ rows: 51, cols: 5 }).ok, false)

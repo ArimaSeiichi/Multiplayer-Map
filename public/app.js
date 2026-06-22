@@ -58,6 +58,11 @@ document.getElementById('btn-delete').innerHTML = ICONS.trash + '<span class="bt
 document.getElementById('btn-grid').innerHTML = ICONS.grid + '<span class="btn-label">修改地图</span>'
 document.getElementById('btn-color').innerHTML = ICONS.palette + '<span class="btn-label">修改颜色</span>'
 document.getElementById('random-color-icon').innerHTML = ICONS.dice
+// 行列步进图标
+document.getElementById('rows-minus').innerHTML = ICONS.minus
+document.getElementById('rows-plus').innerHTML = ICONS.plus
+document.getElementById('cols-minus').innerHTML = ICONS.minus
+document.getElementById('cols-plus').innerHTML = ICONS.plus
 
 // 颜色预设
 function renderColorPresets() {
@@ -105,7 +110,7 @@ function connect(name, color, rows, cols) {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
   ws = new WebSocket(`${proto}//${location.host}`)
   ws.onopen = () => {
-    send({ type: MSG.JOIN, payload: { name, color } })
+    send({ type: MSG.JOIN, payload: { name, color, rows, cols } })
   }
   ws.onmessage = (e) => handleMsg(JSON.parse(e.data))
   ws.onclose = () => toast('连接断开，请刷新页面')

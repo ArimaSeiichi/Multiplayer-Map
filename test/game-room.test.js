@@ -3,6 +3,29 @@ const assert = require('node:assert')
 const { GameRoom } = require('../src/game-room')
 const { MSG } = require('../src/protocol')
 
+test('first player sets room grid size; later players cannot change it', () => {
+  const room = new GameRoom({ rows: 10, cols: 10 })
+  // First join with custom rows/cols
+  const first = room.join({ name: 'A', color: '#f00', rows: 15, cols: 20 }, 1000)
+  assert.strictEqual(first.messages.find(m => m.type === MSG.JOINED).payload.config.rows, 15)
+  assert.strictEqual(first.messages.find(m => m.type === MSG.JOINED).payload.config.cols, 20)
+  assert.strictEqual(room._snapshot().config.rows, 15)
+  assert.strictEqual(room._snapshot().config.cols, 20)
+  // Second join with different rows/cols — should be ignored, room keeps 15x20
+  const second = room.join({ name: 'B', color: '#00f', rows: 5, cols: 5 }, 2000)
+  assert.strictEqual(second.messages.find(m => m.type === MSG.JOINED).payload.config.rows, 15)
+  assert.strictEqual(second.messages.find(m => m.type === MSG.JOINED).payload.config.cols, 20)
+  assert.strictEqual(room._snapshot().config.rows, 15)
+  assert.strictEqual(room._snapshot().config.cols, 20)
+})
+
+test('first player without rows/cols uses default config', () => {
+  const room = new GameRoom({ rows: 10, cols: 10 })
+  const res = room.join({ name: 'A', color: '#f00' }, 1000)
+  assert.strictEqual(res.messages.find(m => m.type === MSG.JOINED).payload.config.rows, 10)
+  assert.strictEqual(res.messages.find(m => m.type === MSG.JOINED).payload.config.cols, 10)
+})
+
 test('join creates new player and returns joined reply + playerJoined broadcast', () => {
   const room = new GameRoom({ rows: 8, cols: 12 })
   const res = room.join({ name: 'Alice', color: '#ff0000' })
