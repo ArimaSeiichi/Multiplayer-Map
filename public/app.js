@@ -41,16 +41,56 @@ const $name = document.getElementById('name-input')
 const $rows = document.getElementById('rows-input')
 const $cols = document.getElementById('cols-input')
 
-// ====== 初始化 ======
+// ====== 主题按钮（可拖动悬浮球）======
 let theme = localStorage.getItem('theme') || 'light'
-document.documentElement.setAttribute('data-theme', theme)
-$themeBtn.innerHTML = theme === 'dark' ? ICONS.sun : ICONS.moon
-$themeBtn.onclick = () => {
-  theme = theme === 'dark' ? 'light' : 'dark'
+function applyTheme(t) {
+  theme = t
   document.documentElement.setAttribute('data-theme', theme)
   localStorage.setItem('theme', theme)
   $themeBtn.innerHTML = theme === 'dark' ? ICONS.sun : ICONS.moon
 }
+applyTheme(theme)
+
+// 恢复保存的位置
+const savedLeft = localStorage.getItem('theme-ball-left')
+const savedTop = localStorage.getItem('theme-ball-top')
+if (savedLeft != null && savedTop != null) {
+  $themeBtn.style.left = savedLeft
+  $themeBtn.style.top = savedTop
+  $themeBtn.style.right = 'auto'
+  $themeBtn.style.bottom = 'auto'
+}
+
+// 拖拽（pointer 事件，支持鼠标+触摸）
+let dragState = null
+$themeBtn.addEventListener('pointerdown', (e) => {
+  dragState = { sx: e.clientX, sy: e.clientY, ix: e.clientX, iy: e.clientY, l: $themeBtn.offsetLeft, t: $themeBtn.offsetTop }
+  $themeBtn.setPointerCapture(e.pointerId)
+})
+$themeBtn.addEventListener('pointermove', (e) => {
+  if (!dragState) return
+  const dx = e.clientX - dragState.sx, dy = e.clientY - dragState.sy
+  let nl = dragState.l + dx, nt = dragState.t + dy
+  const bw = $themeBtn.offsetWidth, bh = $themeBtn.offsetHeight
+  nl = Math.max(0, Math.min(window.innerWidth - bw, nl))
+  nt = Math.max(0, Math.min(window.innerHeight - bh, nt))
+  $themeBtn.style.left = nl + 'px'
+  $themeBtn.style.top = nt + 'px'
+  $themeBtn.style.right = 'auto'
+  $themeBtn.style.bottom = 'auto'
+})
+$themeBtn.addEventListener('pointerup', (e) => {
+  if (!dragState) return
+  const dx = e.clientX - dragState.ix, dy = e.clientY - dragState.iy
+  if (Math.abs(dx) < 6 && Math.abs(dy) < 6) {
+    // 点击（非拖拽）→ 切换主题
+    applyTheme(theme === 'dark' ? 'light' : 'dark')
+  }
+  // 保存位置
+  localStorage.setItem('theme-ball-left', $themeBtn.style.left)
+  localStorage.setItem('theme-ball-top', $themeBtn.style.top)
+  dragState = null
+})
 
 // 工具栏图标
 document.getElementById('btn-add').innerHTML = ICONS.plus + '<span class="btn-label">生成棋子</span>'
@@ -64,17 +104,20 @@ document.getElementById('rows-plus').innerHTML = ICONS.plus
 document.getElementById('cols-minus').innerHTML = ICONS.minus
 document.getElementById('cols-plus').innerHTML = ICONS.plus
 
-// 颜色预设
+// 颜色预设（事件委托，不受子元素重建影响）
+$colorPresets.onclick = (e) => {
+  const btn = e.target.closest('button')
+  if (!btn || !btn.dataset.color) return
+  selectedColor = btn.dataset.color
+  renderColorPresets()
+}
 function renderColorPresets() {
   $colorPresets.innerHTML = ''
-  PRESET_COLORS.forEach((c, i) => {
+  PRESET_COLORS.forEach(c => {
     const dot = document.createElement('button')
-    dot.style.cssText = `width:32px;height:32px;border-radius:50%;background:${c};border:3px solid ${c===selectedColor?'var(--selected-ring)':'transparent'};cursor:pointer`
+    dot.dataset.color = c
+    dot.style.cssText = `width:40px;height:40px;border-radius:50%;background:${c};border:3px solid ${c===selectedColor?'var(--selected-ring)':'transparent'};cursor:pointer;flex-shrink:0`
     dot.setAttribute('aria-label', `选择颜色 ${c}`)
-    dot.onclick = () => {
-      selectedColor = c
-      renderColorPresets()
-    }
     $colorPresets.appendChild(dot)
   })
 }
@@ -101,10 +144,11 @@ $map.onclick = (e) => {
   // 只处理点击 $map 空白处（点棋子时 onPieceClick 已 stopPropagation，不会到此）
   if (e.target !== $map) return
   const rect = $map.getBoundingClientRect()
-  if (rect.width === 0 || rect.height === 0) return
-  const cellW = rect.width / config.cols, cellH = rect.height / config.rows
-  const x = Math.floor((e.clientX - rect.left) / cellW)
-  const y = Math.floor((e.clientY - rect.top) / cellH)
+  const cw = $map.clientWidth, ch = $map.clientHeight
+  if (cw === 0 || ch === 0) return
+  const cellW = cw / config.cols, cellH = ch / config.rows
+  const x = Math.floor((e.clientX - rect.left - $map.clientLeft) / cellW)
+  const y = Math.floor((e.clientY - rect.top - $map.clientTop) / cellH)
   if (x >= 0 && x < config.cols && y >= 0 && y < config.rows) onCellClick(x, y)
 }
 
@@ -187,6 +231,7 @@ function handleMsg(msg) {
       const player = players.get(playerId)
       if (player) player.color = color
       for (const id of pieceIds) { const p = pieces.get(id); if (p) p.color = color }
+      if (playerId === myPlayerId) { selectedColor = color; renderColorPresets() }
       renderAll()
       break
     }
@@ -222,6 +267,7 @@ function setGrid(rows, cols) {
 function changeColor(color) {
   send({ type: MSG.CHANGE_COLOR, payload: { color } })
   selectedColor = color
+  renderColorPresets()
 }
 
 // ====== 渲染 ======
@@ -234,19 +280,21 @@ function renderAll() {
 function renderGrid() {
   $map.style.setProperty('--cols', config.cols)
   $map.style.setProperty('--rows', config.rows)
-  // 限制最大尺寸 (手机横屏时 map 不超过容器)
-  const wrapW = $mapWrap.clientWidth, wrapH = $mapWrap.clientHeight
-  const cellSize = Math.min(wrapW / config.cols, wrapH / config.rows)
+  // 限制最大尺寸：取 wrap 去除 padding 后的可用空间
+  const ws = getComputedStyle($mapWrap)
+  const pw = parseFloat(ws.paddingLeft) + parseFloat(ws.paddingRight)
+  const ph = parseFloat(ws.paddingTop) + parseFloat(ws.paddingBottom)
+  const availW = $mapWrap.clientWidth - pw
+  const availH = $mapWrap.clientHeight - ph
+  const cellSize = Math.floor(Math.min(availW / config.cols, availH / config.rows))
   $map.style.width = `${cellSize * config.cols}px`
   $map.style.height = `${cellSize * config.rows}px`
-  // 用 CSS 背景画网格线，不再为每个格子创建 DOM（支持 1000×1000 而不卡死浏览器）
-  // 背景图大小 = 单格尺寸，repeat 平铺出网格线
+  // 用 CSS 背景画网格线，大小 = 单格尺寸
   const bgX = `${cellSize}px ${cellSize}px`
   $map.style.backgroundImage =
     'linear-gradient(to right, var(--cell-border) 1px, transparent 1px),' +
     'linear-gradient(to bottom, var(--cell-border) 1px, transparent 1px)'
   $map.style.backgroundSize = bgX
-  // 放置模式光标由 #map.placement-mode 控制（不再遍历 .cell）
 }
 
 function renderPieces() {
@@ -338,9 +386,11 @@ document.getElementById('btn-add').onclick = () => {
   $map.onmousemove = (e) => {
     if (!placementMode) return
     const rect = $map.getBoundingClientRect()
-    const cellW = rect.width / config.cols, cellH = rect.height / config.rows
-    const x = Math.floor((e.clientX - rect.left) / cellW)
-    const y = Math.floor((e.clientY - rect.top) / cellH)
+    const cw = $map.clientWidth, ch = $map.clientHeight
+    if (cw === 0 || ch === 0) return
+    const cellW = cw / config.cols, cellH = ch / config.rows
+    const x = Math.floor((e.clientX - rect.left - $map.clientLeft) / cellW)
+    const y = Math.floor((e.clientY - rect.top - $map.clientTop) / cellH)
     if (x >= 0 && x < config.cols && y >= 0 && y < config.rows) {
       showPlacementHint(x, y)
     } else {

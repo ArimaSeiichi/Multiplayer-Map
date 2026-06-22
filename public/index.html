@@ -17,10 +17,10 @@
       昵称
       <input type="text" id="name-input" placeholder="输入昵称" maxlength="20" autocomplete="off">
     </label>
-    <label>
+    <div style="display:flex;flex-direction:column;gap:4px;width:100%;max-width:300px;font-size:0.875rem;color:var(--text-secondary)">
       颜色
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center" id="color-presets"></div>
-    </label>
+    </div>
     <button type="button" id="random-color-btn" style="display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;max-width:300px;width:100%">
       <span id="random-color-icon"></span><span>随机颜色</span>
     </button>
