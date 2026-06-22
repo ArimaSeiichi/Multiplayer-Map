@@ -176,6 +176,9 @@ function handleMsg(msg) {
       toast(msg.payload.message || '错误')
       break
     }
+    default: {
+      console.warn('Unknown message type:', msg.type)
+    }
   }
 }
 
@@ -192,7 +195,6 @@ function movePiece(pieceId, x, y) {
 
 function removePiece(pieceId) {
   send({ type: MSG.REMOVE_PIECE, payload: { pieceId } })
-  selectedPieceId = null; updateSelectedInfo()
 }
 
 function setGrid(rows, cols) {
@@ -218,7 +220,6 @@ function renderGrid() {
   $map.style.gridTemplateRows = `repeat(${config.rows}, 1fr)`
   // 限制最大尺寸 (手机横屏时 map 不超过容器)
   const wrapW = $mapWrap.clientWidth, wrapH = $mapWrap.clientHeight
-  const ratio = config.cols / config.rows
   const cellSize = Math.min(wrapW / config.cols, wrapH / config.rows)
   $map.style.width = `${cellSize * config.cols}px`
   $map.style.height = `${cellSize * config.rows}px`
