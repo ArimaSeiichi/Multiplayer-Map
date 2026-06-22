@@ -138,7 +138,18 @@ class GameRoom {
     }
     return messages
   }
-  _changeColor(playerId, color) { return this._err(playerId, 'not implemented') }
+  _changeColor(playerId, color) {
+    const player = this.players.get(playerId)
+    player.color = color
+    const pieceIds = []
+    for (const piece of this.pieces.values()) {
+      if (piece.ownerId === playerId) {
+        piece.color = color
+        pieceIds.push(piece.id)
+      }
+    }
+    return this._broadcast(MSG.COLOR_CHANGED, { playerId, color, pieceIds })
+  }
 
   // --- disconnect (filled in Task 10) ---
   markOffline(playerId, now = Date.now()) {

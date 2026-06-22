@@ -185,3 +185,30 @@ test('setGrid: pieces in bounds are not moved', () => {
   const movedMsgs = msgs.filter(m => m.type === MSG.PIECE_MOVED)
   assert.strictEqual(movedMsgs.length, 0, 'piece in bounds should not generate move')
 })
+
+test('changeColor updates player color and all their piece colors', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#ff0000' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 0, y: 0 } })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 1, y: 1 } })
+  const msgs = room.handle(a, { type: MSG.CHANGE_COLOR, payload: { color: '#00ff00' } })
+  assert.strictEqual(msgs.length, 1)
+  assert.strictEqual(msgs[0].type, MSG.COLOR_CHANGED)
+  assert.strictEqual(msgs[0].payload.color, '#00ff00')
+  assert.strictEqual(msgs[0].payload.playerId, a)
+  assert.strictEqual(msgs[0].payload.pieceIds.length, 2, 'both pieces listed')
+  // pieces updated
+  for (const p of room._snapshot().pieces) assert.strictEqual(p.color, '#00ff00')
+  assert.strictEqual(room._snapshot().players[0].color, '#00ff00')
+})
+
+test('changeColor only affects own pieces', () => {
+  const room = new GameRoom({ rows: 5, cols: 5 })
+  const { playerId: a } = room.join({ name: 'A', color: '#f00' })
+  const { playerId: b } = room.join({ name: 'B', color: '#00f' })
+  room.handle(a, { type: MSG.ADD_PIECE, payload: { x: 0, y: 0 } })
+  room.handle(b, { type: MSG.ADD_PIECE, payload: { x: 1, y: 1 } })
+  room.handle(a, { type: MSG.CHANGE_COLOR, payload: { color: '#0f0' } })
+  // B's piece color unchanged
+  assert.ok(room._snapshot().pieces.find(p => p.ownerId === b && p.color === '#00f'))
+})
